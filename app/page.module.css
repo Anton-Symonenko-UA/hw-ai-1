@@ -1,0 +1,22 @@
+.main {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+.title {
+  margin-bottom: 24px;
+  font-size: 2rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .main {
+    padding: 20px 12px 32px;
+  }
+
+  .title {
+    font-size: 1.5rem;
+  }
+}
