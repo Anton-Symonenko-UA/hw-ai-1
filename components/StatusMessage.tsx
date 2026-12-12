@@ -26,14 +26,33 @@ export function ErrorMessage({ onRetry }: ErrorMessageProps) {
   );
 }
 
-export function NotFoundMessage() {
+interface NotFoundMessageProps {
+  /** The active search, kept by the link to page 1. */
+  query?: string;
+}
+
+export function NotFoundMessage({ query = "" }: NotFoundMessageProps) {
+  const firstPageHref = query ? `/?${new URLSearchParams({ q: query })}` : "/";
   return (
     <div className={styles.status} role="alert">
       <h2 className={styles.title}>Page not found</h2>
       <p>This page of the catalog does not exist.</p>
-      <Link href="/" className={styles.button}>
+      <Link href={firstPageHref} className={styles.button}>
         Go to page 1
       </Link>
+    </div>
+  );
+}
+
+interface NoResultsMessageProps {
+  query: string;
+}
+
+export function NoResultsMessage({ query }: NoResultsMessageProps) {
+  return (
+    <div className={styles.status} role="status">
+      <h2 className={styles.title}>No Pokémon found</h2>
+      <p>No Pokémon name starts with “{query}”.</p>
     </div>
   );
 }
