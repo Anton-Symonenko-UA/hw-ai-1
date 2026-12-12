@@ -46,7 +46,7 @@
 - Базова адреса — `https://pokeapi.co/api/v2` (адреси з промпту, `https://pokeapi.co/v2`, не існує).
 - Дані завантажуються в браузері (client component), тому Loading та Error легко побачити й перевірити.
 - «Not found» = номер сторінки поза межами або некоректний (`?page=0`, `?page=abc`, `?page=999`); плюс власна сторінка 404 для невідомих маршрутів.
-- Пагінація: кнопки «Previous» / «Next» і «Page X of Y»; номер сторінки зберігається в URL (`?page=N`).
+- Пагінація: номери сторінок з «…»; номер сторінки зберігається в URL (`?page=N`).
 - Текст інтерфейсу — англійською.
 
 ##### Кроки
@@ -73,7 +73,7 @@
 ###### 4. UI-компоненти (кожен зі своїм `*.module.css`)
 - `components/PokemonCatalog.tsx` (`"use client"`): читає `page` з `useSearchParams`; перевіряє його (додатне ціле число); стан `loading | error | notFound | success`; завантаження з `AbortController` (скасування при зміні сторінки); після завантаження, якщо `page > totalPages` → notFound. Кнопка «Retry» при помилці.
 - `components/PokemonCard.tsx`: `next/image` (або заглушка, якщо зображення немає), ім'я з великої літери, `#id`, підпис здібності.
-- `components/Pagination.tsx`: Previous / «Page X of Y» / Next; кнопки неактивні на першій/останній сторінці та під час завантаження; навігація через `router.push("?page=N")`.
+- `components/Pagination.tsx`: номери сторінок (поточна + по одній сусідній, перша й остання, пропуски як «…»); кнопка поточної сторінки неактивна; усі кнопки неактивні під час завантаження; навігація через `router.push("?page=N")`.
 - `components/StatusMessage.tsx`: Loading (спінер + «Loading…», `role="status"`), Error («Could not load Pokémon. Check your connection and try again.» + Retry, `role="alert"`), Not found («Page not found» + посилання на сторінку 1).
 - `app/page.tsx`: заголовок + `<Suspense>` навколо `PokemonCatalog` (потрібно для `useSearchParams` під час build).
 - `app/not-found.tsx`: сторінка 404 з посиланням на головну.
