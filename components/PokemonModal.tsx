@@ -197,7 +197,7 @@ export default function PokemonModal({
           {name}
         </h2>
         {/* LoadingIndicator and the error block are live regions themselves. */}
-        <div>{details}</div>
+        <div className={styles.details}>{details}</div>
       </div>
     </dialog>
   );

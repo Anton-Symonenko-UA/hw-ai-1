@@ -80,6 +80,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Full width, so the list does not shrink to its longest row. */
+.details {
+  width: 100%;
+}
+
 .types {
   display: flex;
   flex-wrap: wrap;
