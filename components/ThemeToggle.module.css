@@ -1,0 +1,92 @@
+.toggle {
+  position: fixed;
+  top: 16px;
+  right: 6px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.toggle:hover {
+  background: var(--muted-surface);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toDark,
+.toLight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toLight {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) .toDark {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) .toLight {
+  display: inline-flex;
+}
+
+.icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/*
+ * Icon only below 640px: the full label would overlap the centered page
+ * title (about 481–527px wide). The text stays available to screen readers.
+ */
+@media (max-width: 640px) {
+  .toggle {
+    width: 36px;
+    justify-content: center;
+    padding: 6px;
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .toggle {
+    top: 12px;
+    right: 2px;
+  }
+}
+
+/* Visually hidden, still read by screen readers. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -8,24 +8,31 @@
   --accent: #d93a2f;
   --accent-hover: #b82e25;
   --error: #b42318;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --surface: #17181c;
-    --muted-surface: #24262c;
-    --muted: #a3a8b3;
-    --border: #2e3138;
-    --accent: #e0483d;
-    --accent-hover: #c43b31;
-    --error: #ff8a80;
-  }
+:root[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --surface: #17181c;
+  --muted-surface: #24262c;
+  --muted: #a3a8b3;
+  --border: #2e3138;
+  --accent: #e0483d;
+  --accent-hover: #c43b31;
+  --error: #ff8a80;
+  color-scheme: dark;
 }
 
 html {
   height: 100%;
+  /* Keep the scrollbar space, so the page does not shift when a modal locks scrolling. */
+  scrollbar-gutter: stable;
+}
+
+/* Keep the page under an open modal window from scrolling. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 html,
@@ -54,10 +61,4 @@ body {
 a {
   color: inherit;
   text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
 }

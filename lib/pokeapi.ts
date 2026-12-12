@@ -16,6 +16,17 @@ export interface PokemonListResponse {
 export interface PokemonDetails {
   id: number;
   name: string;
+  height: number | null;
+  weight: number | null;
+  base_experience: number | null;
+  types: {
+    slot: number;
+    type: NamedApiResource;
+  }[];
+  stats: {
+    base_stat: number;
+    stat: NamedApiResource;
+  }[];
   abilities: {
     ability: NamedApiResource;
     is_hidden: boolean;
@@ -35,7 +46,24 @@ export interface PokemonCardData {
   id: number;
   name: string;
   image: string | null;
-  ability: string;
+  /** First non-hidden ability, or null when the API lists none. */
+  ability: string | null;
+}
+
+/** Full data for the details window; every field is either set or absent. */
+export interface PokemonFullData {
+  id: number;
+  name: string;
+  image: string | null;
+  types: string[];
+  /** Height in metres. */
+  heightM: number | null;
+  /** Weight in kilograms. */
+  weightKg: number | null;
+  baseExperience: number | null;
+  /** Base HP stat. */
+  hp: number | null;
+  abilities: { name: string; hidden: boolean }[];
 }
 
 export interface PokemonPage {
@@ -53,22 +81,70 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
-function pickAbility(abilities: PokemonDetails["abilities"]): string {
+function pickAbility(abilities: PokemonDetails["abilities"]): string | null {
   const sorted = [...abilities].sort((a, b) => a.slot - b.slot);
   const chosen = sorted.find((item) => !item.is_hidden) ?? sorted[0];
-  return chosen ? chosen.ability.name : "—";
+  return chosen?.ability?.name || null;
+}
+
+function pickImage(sprites: PokemonDetails["sprites"]): string | null {
+  return (
+    sprites.other?.["official-artwork"]?.front_default ??
+    sprites.front_default ??
+    null
+  );
 }
 
 function toCardData(details: PokemonDetails): PokemonCardData {
   return {
     id: details.id,
     name: details.name,
-    image:
-      details.sprites.other?.["official-artwork"]?.front_default ??
-      details.sprites.front_default ??
-      null,
+    image: pickImage(details.sprites),
     ability: pickAbility(details.abilities),
   };
+}
+
+/** Returns a finite, non-negative number divided by `divisor`, or null. */
+function toMeasure(value: unknown, divisor = 1): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value / divisor
+    : null;
+}
+
+function toFullData(details: PokemonDetails): PokemonFullData {
+  const types = [...(details.types ?? [])]
+    .sort((a, b) => a.slot - b.slot)
+    .map((item) => item.type?.name)
+    .filter((name): name is string => Boolean(name));
+  const abilities = [...(details.abilities ?? [])]
+    .sort((a, b) => a.slot - b.slot)
+    .filter((item) => Boolean(item.ability?.name))
+    .map((item) => ({ name: item.ability.name, hidden: item.is_hidden }));
+  return {
+    id: details.id,
+    name: details.name,
+    image: pickImage(details.sprites),
+    types,
+    heightM: toMeasure(details.height, 10), // API: decimetres.
+    weightKg: toMeasure(details.weight, 10), // API: hectograms.
+    baseExperience: toMeasure(details.base_experience),
+    hp: toMeasure(
+      details.stats?.find((item) => item.stat?.name === "hp")?.base_stat,
+    ),
+    abilities,
+  };
+}
+
+/** Loads the full data of one Pokémon for the details window. */
+export async function fetchPokemonFullData(
+  id: number,
+  signal?: AbortSignal,
+): Promise<PokemonFullData> {
+  const details = await getJson<PokemonDetails>(
+    `${API_BASE_URL}/pokemon/${id}`,
+    signal,
+  );
+  return toFullData(details);
 }
 
 /**
