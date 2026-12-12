@@ -26,6 +26,13 @@
 
 html {
   height: 100%;
+  /* Keep the scrollbar space, so the page does not shift when a modal locks scrolling. */
+  scrollbar-gutter: stable;
+}
+
+/* Keep the page under an open modal window from scrolling. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 html,

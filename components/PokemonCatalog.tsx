@@ -6,9 +6,11 @@ import {
   fetchPokemonPage,
   PAGE_SIZE,
   searchPokemonPage,
+  type PokemonCardData,
   type PokemonPage,
 } from "@/lib/pokeapi";
 import PokemonCard from "./PokemonCard";
+import PokemonModal from "./PokemonModal";
 import Pagination from "./Pagination";
 import SearchBox from "./SearchBox";
 import {
@@ -46,6 +48,20 @@ export default function PokemonCatalog() {
 
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<LoadResult | null>(null);
+  const urlKey = searchParams.toString();
+  const [selected, setSelected] = useState<{
+    pokemon: PokemonCardData;
+    opener: HTMLElement;
+    urlKey: string;
+  } | null>(null);
+  // Close the details when the URL changes (Back/Forward) and the cards behind it change.
+  if (selected && selected.urlKey !== urlKey) setSelected(null);
+  const openDetails = useCallback(
+    (pokemon: PokemonCardData, opener: HTMLElement) =>
+      setSelected({ pokemon, opener, urlKey }),
+    [urlKey],
+  );
+  const closeDetails = useCallback(() => setSelected(null), []);
   // Page count of the last loaded page, kept while the next page loads.
   const [knownTotal, setKnownTotal] = useState<{
     query: string;
@@ -144,7 +160,11 @@ export default function PokemonCatalog() {
         <ul className={styles.grid}>
           {result.data.items.map((pokemon, index) => (
             <li key={pokemon.id}>
-              <PokemonCard pokemon={pokemon} eager={index < EAGER_IMAGE_COUNT} />
+              <PokemonCard
+                pokemon={pokemon}
+                eager={index < EAGER_IMAGE_COUNT}
+                onOpen={openDetails}
+              />
             </li>
           ))}
         </ul>
@@ -162,6 +182,14 @@ export default function PokemonCatalog() {
           totalPages={totalPages}
           disabled={isLoading}
           onPageChange={goToPage}
+        />
+      )}
+      {selected && (
+        <PokemonModal
+          key={selected.pokemon.id}
+          pokemon={selected.pokemon}
+          opener={selected.opener}
+          onClose={closeDetails}
         />
       )}
     </section>
