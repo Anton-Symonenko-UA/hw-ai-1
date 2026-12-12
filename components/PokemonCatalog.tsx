@@ -2,10 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { fetchPokemonPage, PAGE_SIZE, type PokemonPage } from "@/lib/pokeapi";
+import {
+  fetchPokemonPage,
+  PAGE_SIZE,
+  searchPokemonPage,
+  type PokemonPage,
+} from "@/lib/pokeapi";
 import PokemonCard from "./PokemonCard";
 import Pagination from "./Pagination";
-import { ErrorMessage, LoadingIndicator, NotFoundMessage } from "./StatusMessage";
+import SearchBox from "./SearchBox";
+import {
+  ErrorMessage,
+  LoadingIndicator,
+  NoResultsMessage,
+  NotFoundMessage,
+} from "./StatusMessage";
 import styles from "./PokemonCatalog.module.css";
 
 /** Cards in the first row on wide screens; their images load without lazy loading. */
@@ -31,20 +42,28 @@ export default function PokemonCatalog() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const page = parsePage(searchParams.get("page"));
+  const query = (searchParams.get("q") ?? "").trim();
 
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<LoadResult | null>(null);
-  const [knownTotalPages, setKnownTotalPages] = useState<number | null>(null);
+  // Page count of the last loaded page, kept while the next page loads.
+  const [knownTotal, setKnownTotal] = useState<{
+    query: string;
+    totalPages: number;
+  } | null>(null);
 
-  const requestKey = `${page}:${attempt}`;
+  const requestKey = `${query}:${page}:${attempt}`;
 
   useEffect(() => {
     if (page === null) return;
     const controller = new AbortController();
-    fetchPokemonPage(page, controller.signal)
+    const request = query
+      ? searchPokemonPage(query, page, controller.signal)
+      : fetchPokemonPage(page, controller.signal);
+    request
       .then((data) => {
         setResult({ key: requestKey, kind: "success", data });
-        setKnownTotalPages(data.totalPages);
+        setKnownTotal({ query, totalPages: data.totalPages });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -52,34 +71,62 @@ export default function PokemonCatalog() {
         setResult({ key: requestKey, kind: "error" });
       });
     return () => controller.abort();
-  }, [page, requestKey]);
+  }, [page, query, requestKey]);
 
   const goToPage = useCallback(
     (nextPage: number) => {
-      router.push(`/?page=${nextPage}`);
+      const params = new URLSearchParams({ page: String(nextPage) });
+      if (query) params.set("q", query);
+      router.push(`/?${params}`);
+    },
+    [router, query],
+  );
+
+  // Replace, not push: each pause in typing must not add a history entry.
+  const search = useCallback(
+    (nextQuery: string) => {
+      const params = new URLSearchParams({ q: nextQuery });
+      router.replace(nextQuery ? `/?${params}` : "/");
     },
     [router],
+  );
+
+  const searchBox = (
+    <SearchBox
+      query={query}
+      urlKey={searchParams.toString()}
+      onSearch={search}
+    />
   );
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   if (page === null) {
-    return <NotFoundMessage />;
+    return (
+      <section className={styles.catalog}>
+        {searchBox}
+        <NotFoundMessage query={query} />
+      </section>
+    );
   }
 
   const isLoading = result?.key !== requestKey;
   const totalPages =
     result?.key === requestKey && result.kind === "success"
       ? result.data.totalPages
-      : knownTotalPages;
+      : knownTotal?.query === query // Never show another search's page count.
+        ? knownTotal.totalPages
+        : null;
 
   let content: React.ReactNode;
   if (isLoading) {
     content = <LoadingIndicator />;
   } else if (result.kind === "error") {
     content = <ErrorMessage onRetry={retry} />;
+  } else if (query && result.data.totalPages === 0) {
+    content = <NoResultsMessage query={query} />;
   } else if (page > result.data.totalPages || result.data.items.length === 0) {
-    return <NotFoundMessage />;
+    content = <NotFoundMessage query={query} />;
   } else {
     const { failedCount } = result.data;
     content = (
@@ -107,6 +154,7 @@ export default function PokemonCatalog() {
 
   return (
     <section className={styles.catalog} aria-busy={isLoading}>
+      {searchBox}
       {content}
       {totalPages !== null && page <= totalPages && (
         <Pagination

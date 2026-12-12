@@ -71,6 +71,31 @@ function toCardData(details: PokemonDetails): PokemonCardData {
   };
 }
 
+/**
+ * Loads details for the given Pokémon and maps them to card data.
+ * Shows what loaded; fails only when no Pokémon of a non-empty list loaded.
+ */
+async function fetchCardsFor(
+  resources: NamedApiResource[],
+  signal?: AbortSignal,
+): Promise<Pick<PokemonPage, "items" | "failedCount">> {
+  const settled = await Promise.allSettled(
+    resources.map((item) => getJson<PokemonDetails>(item.url, signal)),
+  );
+  signal?.throwIfAborted();
+  const details = settled.flatMap((item) =>
+    item.status === "fulfilled" ? [item.value] : [],
+  );
+  if (settled.length > 0 && details.length === 0) {
+    const firstError = settled.find((item) => item.status === "rejected");
+    throw firstError?.reason ?? new Error("Failed to load Pokémon details");
+  }
+  return {
+    items: details.map(toCardData),
+    failedCount: settled.length - details.length,
+  };
+}
+
 export async function fetchPokemonPage(
   page: number,
   signal?: AbortSignal,
@@ -80,22 +105,45 @@ export async function fetchPokemonPage(
     `${API_BASE_URL}/pokemon?limit=${PAGE_SIZE}&offset=${offset}`,
     signal,
   );
-  const settled = await Promise.allSettled(
-    list.results.map((item) => getJson<PokemonDetails>(item.url, signal)),
-  );
-  signal?.throwIfAborted();
-  const details = settled.flatMap((item) =>
-    item.status === "fulfilled" ? [item.value] : [],
-  );
-  const failedCount = settled.length - details.length;
-  // Show what loaded; fail only when no Pokémon of a non-empty page loaded.
-  if (settled.length > 0 && details.length === 0) {
-    const firstError = settled.find((item) => item.status === "rejected");
-    throw firstError?.reason ?? new Error("Failed to load Pokémon details");
+  const cards = await fetchCardsFor(list.results, signal);
+  return { ...cards, totalPages: Math.ceil(list.count / PAGE_SIZE) };
+}
+
+/** Cached list of all Pokémon names; loaded once per session. */
+let allNamesPromise: Promise<NamedApiResource[]> | null = null;
+
+/** Loads the names and URLs of all Pokémon (one request, cached). */
+function fetchAllPokemonNames(): Promise<NamedApiResource[]> {
+  if (!allNamesPromise) {
+    // No abort signal: the shared request must not be cancelled by one caller.
+    allNamesPromise = getJson<PokemonListResponse>(
+      `${API_BASE_URL}/pokemon?limit=100000&offset=0`,
+    ).then(
+      (list) => list.results,
+      (error: unknown) => {
+        allNamesPromise = null; // Let Retry send the request again.
+        throw error;
+      },
+    );
   }
-  return {
-    items: details.map(toCardData),
-    totalPages: Math.ceil(list.count / PAGE_SIZE),
-    failedCount,
-  };
+  return allNamesPromise;
+}
+
+/** Returns one page of Pokémon whose name starts with the query (case-insensitive). */
+export async function searchPokemonPage(
+  query: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<PokemonPage> {
+  // API names use "-" where cards show a space ("mr-mime" → "Mr Mime").
+  const prefix = query.trim().toLowerCase().replace(/\s+/g, "-");
+  const allNames = await fetchAllPokemonNames();
+  signal?.throwIfAborted();
+  const matches = allNames.filter((item) => item.name.startsWith(prefix));
+  const offset = (page - 1) * PAGE_SIZE;
+  const cards = await fetchCardsFor(
+    matches.slice(offset, offset + PAGE_SIZE),
+    signal,
+  );
+  return { ...cards, totalPages: Math.ceil(matches.length / PAGE_SIZE) };
 }
